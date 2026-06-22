@@ -9,9 +9,11 @@ export type EligibleClient = {
   name: string;
   phone: string | null;
   lastDetailDate: Date;
+  lastServiceType: string | null;
   daysSince: number;
   sequenceNumber: number;
   daysSinceLastDetail: number;
+  messageBody: string;
 };
 
 type ReminderRow = {
@@ -110,10 +112,14 @@ async function fetchRowsForClientIds<T>(
   return rows;
 }
 
-function getLatestCompletedAtByClient(
-  details: { client_id: string; completed_at: string | null }[],
-): Map<string, Date> {
-  const latestByClient = new Map<string, Date>();
+function getLatestDetailByClient(
+  details: {
+    client_id: string;
+    completed_at: string | null;
+    service_type: string | null;
+  }[],
+): Map<string, { completedAt: Date; serviceType: string | null }> {
+  const latestByClient = new Map<string, { completedAt: Date; serviceType: string | null }>();
 
   for (const row of details) {
     if (!row.completed_at) {
@@ -126,8 +132,11 @@ function getLatestCompletedAtByClient(
     }
 
     const existing = latestByClient.get(row.client_id);
-    if (!existing || completedAt > existing) {
-      latestByClient.set(row.client_id, completedAt);
+    if (!existing || completedAt > existing.completedAt) {
+      latestByClient.set(row.client_id, {
+        completedAt,
+        serviceType: row.service_type,
+      });
     }
   }
 
@@ -195,8 +204,12 @@ export async function getReminderSchedule(supabase: SupabaseClient) {
     sequence_number: number;
     days_since_last_detail: number;
     active: boolean;
-  }>(supabase, "reminder_schedule", "sequence_number, days_since_last_detail, active", (query) =>
-    asFilterChain(query).eq("active", true),
+    message_body: string;
+  }>(
+    supabase,
+    "reminder_schedule",
+    "sequence_number, days_since_last_detail, active, message_body",
+    (query) => asFilterChain(query).eq("active", true),
   );
 
   return rows.slice().sort((a, b) => a.sequence_number - b.sequence_number);
@@ -246,9 +259,10 @@ export async function getEligibleClients(supabase: SupabaseClient): Promise<Elig
   const details = await fetchRowsForClientIds<{
     client_id: string;
     completed_at: string | null;
-  }>(supabase, "details_completed", "client_id, completed_at", clientIds);
+    service_type: string | null;
+  }>(supabase, "details_completed", "client_id, completed_at, service_type", clientIds);
 
-  const latestCompletedAtByClient = getLatestCompletedAtByClient(details);
+  const latestDetailByClient = getLatestDetailByClient(details);
 
   const reminders = await fetchRowsForClientIds<{
     client_id: string;
@@ -266,11 +280,12 @@ export async function getEligibleClients(supabase: SupabaseClient): Promise<Elig
   const eligible: EligibleClient[] = [];
 
   for (const [clientId, client] of clientMap) {
-    const lastDetailDate = latestCompletedAtByClient.get(clientId);
-    if (!lastDetailDate) {
+    const lastDetail = latestDetailByClient.get(clientId);
+    if (!lastDetail) {
       continue;
     }
 
+    const lastDetailDate = lastDetail.completedAt;
     const daysSince = daysBetween(lastDetailDate, now);
     const clientReminders = remindersByClient.get(clientId) ?? [];
     const cycleReminders = getCycleReminders(clientReminders, lastDetailDate);
@@ -295,9 +310,11 @@ export async function getEligibleClients(supabase: SupabaseClient): Promise<Elig
       name: client.name,
       phone: client.phone,
       lastDetailDate,
+      lastServiceType: lastDetail.serviceType,
       daysSince,
       sequenceNumber: nextSequenceNumber,
       daysSinceLastDetail: nextStep.days_since_last_detail,
+      messageBody: nextStep.message_body,
     });
   }
 

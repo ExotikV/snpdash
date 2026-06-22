@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Badge, statusBadgeVariant } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { DataTable } from "@/components/ui/DataTable";
+import { Card } from "@/components/ui/Card";
+import { FormField, Select } from "@/components/ui/FormField";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 type SmsLogRow = {
   id: string;
@@ -55,128 +62,136 @@ export default function SmsLogPage() {
     loadRows();
   }, [page, triggerType, status, sort]);
 
+  const columns = useMemo(
+    () => [
+      {
+        key: "client",
+        header: "Client",
+        render: (row: SmsLogRow) => (
+          <span className="font-medium">{row.clientName}</span>
+        ),
+      },
+      {
+        key: "phone",
+        header: "Phone",
+        className: "whitespace-nowrap text-muted",
+        render: (row: SmsLogRow) => row.phone || "—",
+      },
+      {
+        key: "trigger",
+        header: "Trigger",
+        render: (row: SmsLogRow) => (
+          <Badge variant="accent">{row.triggerType}</Badge>
+        ),
+      },
+      {
+        key: "status",
+        header: "Status",
+        render: (row: SmsLogRow) => (
+          <Badge variant={statusBadgeVariant(row.status)}>{row.status}</Badge>
+        ),
+      },
+      {
+        key: "sentAt",
+        header: "Sent at",
+        className: "whitespace-nowrap text-muted",
+        render: (row: SmsLogRow) =>
+          row.sentAt ? new Date(row.sentAt).toLocaleString() : "—",
+      },
+      {
+        key: "converted",
+        header: "Converted",
+        render: (row: SmsLogRow) => (
+          <Badge variant={row.converted ? "success" : "muted"}>
+            {row.converted ? "Yes" : "No"}
+          </Badge>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-zinc-900">SMS Log</h1>
-        <p className="mt-1 text-sm text-zinc-500">Send history from sms_log</p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="SMS Log"
+        description="Complete send history from sms_log with filters and pagination."
+      />
 
-      <div className="flex flex-wrap gap-3">
-        <label className="text-sm text-zinc-600">
-          Trigger type
-          <select
-            value={triggerType}
-            onChange={(event) => {
-              setPage(1);
-              setTriggerType(event.target.value);
-            }}
-            className="ml-2 rounded-md border border-zinc-300 px-2 py-1"
-          >
-            <option value="">All</option>
-            <option value="maintenance_reminder">maintenance_reminder</option>
-            <option value="bulk_manual">bulk_manual</option>
-          </select>
-        </label>
-        <label className="text-sm text-zinc-600">
-          Status
-          <select
-            value={status}
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value);
-            }}
-            className="ml-2 rounded-md border border-zinc-300 px-2 py-1"
-          >
-            <option value="">All</option>
-            <option value="sent">sent</option>
-            <option value="failed">failed</option>
-            <option value="pending">pending</option>
-          </select>
-        </label>
-        <label className="text-sm text-zinc-600">
-          Sort by sent_at
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value as "asc" | "desc")}
-            className="ml-2 rounded-md border border-zinc-300 px-2 py-1"
-          >
-            <option value="desc">Newest first</option>
-            <option value="asc">Oldest first</option>
-          </select>
-        </label>
-      </div>
-
-      {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+      <Card padding="md">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <FormField label="Trigger type">
+            <Select
+              value={triggerType}
+              onChange={(event) => {
+                setPage(1);
+                setTriggerType(event.target.value);
+              }}
+            >
+              <option value="">All triggers</option>
+              <option value="maintenance_reminder">maintenance_reminder</option>
+              <option value="bulk_manual">bulk_manual</option>
+            </Select>
+          </FormField>
+          <FormField label="Status">
+            <Select
+              value={status}
+              onChange={(event) => {
+                setPage(1);
+                setStatus(event.target.value);
+              }}
+            >
+              <option value="">All statuses</option>
+              <option value="sent">sent</option>
+              <option value="failed">failed</option>
+              <option value="pending">pending</option>
+            </Select>
+          </FormField>
+          <FormField label="Sort by sent_at">
+            <Select
+              value={sort}
+              onChange={(event) => setSort(event.target.value as "asc" | "desc")}
+            >
+              <option value="desc">Newest first</option>
+              <option value="asc">Oldest first</option>
+            </Select>
+          </FormField>
         </div>
-      ) : null}
+      </Card>
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white shadow-sm">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-600">
-            <tr>
-              <th className="px-4 py-3 font-medium">Client</th>
-              <th className="px-4 py-3 font-medium">Phone</th>
-              <th className="px-4 py-3 font-medium">Trigger</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Sent at</th>
-              <th className="px-4 py-3 font-medium">Converted</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-zinc-500">
-                  Loading...
-                </td>
-              </tr>
-            ) : rows.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-zinc-500">
-                  No rows found.
-                </td>
-              </tr>
-            ) : (
-              rows.map((row) => (
-                <tr key={row.id} className="border-b border-zinc-100">
-                  <td className="px-4 py-3">{row.clientName}</td>
-                  <td className="px-4 py-3">{row.phone || "—"}</td>
-                  <td className="px-4 py-3">{row.triggerType}</td>
-                  <td className="px-4 py-3">{row.status}</td>
-                  <td className="px-4 py-3">
-                    {row.sentAt ? new Date(row.sentAt).toLocaleString() : "—"}
-                  </td>
-                  <td className="px-4 py-3">{row.converted ? "Yes" : "No"}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {error ? <Alert variant="error">{error}</Alert> : null}
 
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-zinc-500">
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        loading={loading}
+        loadingLabel="Loading SMS history..."
+        emptyTitle="No SMS records found"
+        emptyDescription="Try adjusting your filters or send a reminder from Manual Trigger."
+      />
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted">
           Page {page} of {totalPages}
         </p>
         <div className="flex gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             disabled={page <= 1}
             onClick={() => setPage((current) => current - 1)}
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50"
           >
             Previous
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             disabled={page >= totalPages}
             onClick={() => setPage((current) => current + 1)}
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50"
           >
             Next
-          </button>
+          </Button>
         </div>
       </div>
     </div>

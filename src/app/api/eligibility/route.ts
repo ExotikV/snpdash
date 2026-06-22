@@ -14,14 +14,17 @@ export async function GET() {
       schedule: schedule.map((step) => ({
         sequenceNumber: step.sequence_number,
         daysSinceLastDetail: step.days_since_last_detail,
+        messageBody: step.message_body,
       })),
       eligible: eligible.map((client) => ({
         clientId: client.clientId,
         name: client.name,
         phone: client.phone,
         lastDetailDate: formatDetailDate(client.lastDetailDate),
+        lastServiceType: client.lastServiceType,
         daysSince: client.daysSince,
         sequenceNumber: client.sequenceNumber,
+        messageBody: client.messageBody,
       })),
       count: eligible.length,
     });

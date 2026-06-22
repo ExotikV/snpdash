@@ -113,6 +113,10 @@ export async function sendMaintenanceReminders(
     name: string;
     phone: string | null;
     sequenceNumber: number;
+    messageBody: string;
+    lastServiceType: string | null;
+    lastDetailDate: Date;
+    daysSince: number;
   }[],
 ): Promise<{ sent: SendResult[]; failed: SendResult[] }> {
   const { buildMaintenanceReminderMessage } = await import("./message-templates");
@@ -146,7 +150,15 @@ export async function sendMaintenanceReminders(
     }
 
     try {
-      const body = buildMaintenanceReminderMessage(client.name, smsLogId);
+      const body = buildMaintenanceReminderMessage({
+        messageBody: client.messageBody,
+        clientName: client.name,
+        smsLogId,
+        serviceType: client.lastServiceType,
+        lastDetailDate: client.lastDetailDate,
+        daysSince: client.daysSince,
+        sequenceNumber: client.sequenceNumber,
+      });
       await sendSms(client.phone, body);
       await markSmsLogSent(supabase, smsLogId);
       sent.push({ name: client.name, success: true });

@@ -1,15 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { buildMaintenanceReminderMessage } from "@/lib/reminder-message";
+import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { DataTable } from "@/components/ui/DataTable";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SmsPreviewCell } from "@/components/ui/MessagePreview";
 
 type EligibleClient = {
   clientId: string;
   name: string;
   phone: string | null;
   lastDetailDate: string;
+  lastServiceType: string | null;
   daysSince: number;
   sequenceNumber: number;
+  messageBody: string;
 };
 
 type SendSummary = {
@@ -45,10 +55,10 @@ export default function ManualTriggerPage() {
           ? data.schedule
               .map(
                 (step: { sequenceNumber: number; daysSinceLastDetail: number }) =>
-                  `step ${step.sequenceNumber} = ${step.daysSinceLastDetail} days`,
+                  `Step ${step.sequenceNumber}: ${step.daysSinceLastDetail} days`,
               )
-              .join(", ")
-          : "(none active)",
+              .join(" · ")
+          : "No active steps configured",
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to check eligibility");
@@ -76,53 +86,106 @@ export default function ManualTriggerPage() {
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-zinc-900">Manual Trigger</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Check eligibility and send real maintenance reminder SMS
-        </p>
-      </div>
+  const columns = useMemo(
+    () => [
+      {
+        key: "name",
+        header: "Client",
+        render: (client: EligibleClient) => (
+          <span className="font-medium">{client.name}</span>
+        ),
+      },
+      {
+        key: "phone",
+        header: "Phone",
+        className: "whitespace-nowrap text-muted",
+        render: (client: EligibleClient) => client.phone ?? "—",
+      },
+      {
+        key: "lastDetail",
+        header: "Last detail",
+        className: "whitespace-nowrap",
+        render: (client: EligibleClient) => client.lastDetailDate,
+      },
+      {
+        key: "daysSince",
+        header: "Days since",
+        render: (client: EligibleClient) => client.daysSince,
+      },
+      {
+        key: "service",
+        header: "Service",
+        className: "text-muted",
+        render: (client: EligibleClient) => client.lastServiceType ?? "—",
+      },
+      {
+        key: "step",
+        header: "Step",
+        render: (client: EligibleClient) => (
+          <Badge variant="accent">Step {client.sequenceNumber}</Badge>
+        ),
+      },
+      {
+        key: "preview",
+        header: "SMS preview",
+        className: "min-w-[220px]",
+        render: (client: EligibleClient) => (
+          <SmsPreviewCell
+            text={buildMaintenanceReminderMessage({
+              messageBody: client.messageBody,
+              clientName: client.name,
+              smsLogId: "preview",
+              serviceType: client.lastServiceType,
+              lastDetailDate: client.lastDetailDate,
+              daysSince: client.daysSince,
+              sequenceNumber: client.sequenceNumber,
+            })}
+          />
+        ),
+      },
+    ],
+    [],
+  );
 
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={handleCheckEligibility}
-          disabled={checking || sending}
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm text-white hover:bg-zinc-800 disabled:opacity-50"
-        >
-          {checking ? "Checking..." : "Check eligibility"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setConfirmOpen(true)}
-          disabled={checking || sending || eligible.length === 0}
-          className="rounded-md border border-zinc-900 px-4 py-2 text-sm text-zinc-900 hover:bg-zinc-50 disabled:opacity-50"
-        >
-          Send reminders to eligible clients
-        </button>
-      </div>
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title="Manual Trigger"
+        description="Check eligibility and send real maintenance reminder SMS to due clients."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={handleCheckEligibility} disabled={checking || sending}>
+              {checking ? "Checking..." : "Check eligibility"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmOpen(true)}
+              disabled={checking || sending || eligible.length === 0}
+            >
+              Send reminders ({eligible.length})
+            </Button>
+          </div>
+        }
+      />
 
       {scheduleText ? (
-        <p className="text-sm text-zinc-600">Reminder schedule: {scheduleText}</p>
+        <Card padding="sm" className="text-sm text-muted">
+          <span className="font-medium text-foreground">Active schedule: </span>
+          {scheduleText}
+        </Card>
       ) : null}
 
-      {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
+      {error ? <Alert variant="error">{error}</Alert> : null}
 
       {summary ? (
-        <div className="rounded-lg border border-zinc-200 bg-white p-4 text-sm shadow-sm">
-          <p className="font-medium text-zinc-900">Send summary</p>
-          <p className="mt-2 text-zinc-600">
+        <Alert variant="success">
+          <p className="font-medium">Send summary</p>
+          <p className="mt-1">
             Total eligible: {summary.totalEligible} · Sent: {summary.sentCount} · Failed:{" "}
             {summary.failedCount}
           </p>
           {summary.failed.length > 0 ? (
-            <ul className="mt-3 list-disc pl-5 text-zinc-700">
+            <ul className="mt-3 list-disc space-y-1 pl-5">
               {summary.failed.map((item) => (
                 <li key={item.name}>
                   {item.name}
@@ -131,41 +194,18 @@ export default function ManualTriggerPage() {
               ))}
             </ul>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white shadow-sm">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-600">
-            <tr>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Phone</th>
-              <th className="px-4 py-3 font-medium">Last detail</th>
-              <th className="px-4 py-3 font-medium">Days since</th>
-              <th className="px-4 py-3 font-medium">Step</th>
-            </tr>
-          </thead>
-          <tbody>
-            {eligible.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-zinc-500">
-                  Run eligibility check to see clients due for a reminder.
-                </td>
-              </tr>
-            ) : (
-              eligible.map((client) => (
-                <tr key={client.clientId} className="border-b border-zinc-100">
-                  <td className="px-4 py-3">{client.name}</td>
-                  <td className="px-4 py-3">{client.phone ?? "—"}</td>
-                  <td className="px-4 py-3">{client.lastDetailDate}</td>
-                  <td className="px-4 py-3">{client.daysSince}</td>
-                  <td className="px-4 py-3">{client.sequenceNumber}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={columns}
+        rows={eligible}
+        rowKey={(client) => client.clientId}
+        loading={checking}
+        loadingLabel="Checking eligibility..."
+        emptyTitle="No eligible clients yet"
+        emptyDescription='Click "Check eligibility" to find clients due for a maintenance reminder.'
+      />
 
       <ConfirmModal
         open={confirmOpen}

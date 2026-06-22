@@ -25,6 +25,10 @@ export async function POST() {
         name: client.name,
         phone: client.phone,
         sequenceNumber: client.sequenceNumber,
+        messageBody: client.messageBody,
+        lastServiceType: client.lastServiceType,
+        lastDetailDate: client.lastDetailDate,
+        daysSince: client.daysSince,
       })),
     );
 

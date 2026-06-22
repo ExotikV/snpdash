@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
+
 type ConfirmModalProps = {
   open: boolean;
   title: string;
@@ -24,27 +26,25 @@ export function ConfirmModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-zinc-900">{title}</h2>
-        <p className="mt-2 text-sm text-zinc-600">{message}</p>
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={loading}
-            className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
-          >
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-brand/40 p-4 sm:items-center">
+      <div
+        className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-[var(--shadow-card)]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-modal-title"
+      >
+        <p className="text-xs font-semibold uppercase tracking-wide text-accent">Confirm action</p>
+        <h2 id="confirm-modal-title" className="mt-2 text-lg font-semibold text-foreground">
+          {title}
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">{message}</p>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onCancel} disabled={loading}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={loading}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm text-white hover:bg-zinc-800 disabled:opacity-50"
-          >
+          </Button>
+          <Button onClick={onConfirm} disabled={loading}>
             {loading ? "Working..." : confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

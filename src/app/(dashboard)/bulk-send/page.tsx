@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Checkbox, FormField, Input, Textarea } from "@/components/ui/FormField";
+import { DataTable } from "@/components/ui/DataTable";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 type ClientRow = {
   id: string;
@@ -71,7 +78,7 @@ export default function BulkSendPage() {
     );
   }
 
-  function toggleAllVisible() {
+  const toggleAllVisible = useCallback(() => {
     if (allVisibleSelected) {
       setSelectedIds((current) =>
         current.filter((id) => !clients.some((client) => client.id === id)),
@@ -81,7 +88,7 @@ export default function BulkSendPage() {
     setSelectedIds((current) => [
       ...new Set([...current, ...clients.map((client) => client.id)]),
     ]);
-  }
+  }, [allVisibleSelected, clients]);
 
   async function handleSend() {
     setSending(true);
@@ -105,77 +112,117 @@ export default function BulkSendPage() {
     }
   }
 
+  const columns = useMemo(
+    () => [
+      {
+        key: "select",
+        header: (
+          <Checkbox checked={allVisibleSelected} onChange={toggleAllVisible} aria-label="Select all visible clients" />
+        ),
+        className: "w-12",
+        render: (client: ClientRow) => (
+          <Checkbox
+            checked={selectedIds.includes(client.id)}
+            onChange={() => toggleClient(client.id)}
+            aria-label={`Select ${client.name}`}
+          />
+        ),
+      },
+      {
+        key: "name",
+        header: "Client",
+        render: (client: ClientRow) => <span className="font-medium">{client.name}</span>,
+      },
+      {
+        key: "phone",
+        header: "Phone",
+        className: "whitespace-nowrap text-muted",
+        render: (client: ClientRow) => client.phone || "—",
+      },
+      {
+        key: "lastDetail",
+        header: "Last detail",
+        className: "whitespace-nowrap",
+        render: (client: ClientRow) => client.lastDetailDate ?? "—",
+      },
+      {
+        key: "daysSince",
+        header: "Days since",
+        render: (client: ClientRow) => client.daysSinceDetail ?? "—",
+      },
+      {
+        key: "maintenance",
+        header: "Maintenance",
+        render: (client: ClientRow) => (
+          <Badge variant={client.enrolledInMaintenance ? "success" : "muted"}>
+            {client.enrolledInMaintenance ? "Enrolled" : "No"}
+          </Badge>
+        ),
+      },
+    ],
+    [allVisibleSelected, selectedIds, toggleAllVisible],
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-zinc-900">Bulk Manual Send</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Select clients and send a custom SMS (logged as bulk_manual)
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Bulk Send"
+        description="Select clients and send a custom SMS logged as bulk_manual."
+      />
 
-      <div className="flex flex-wrap gap-4 rounded-lg border border-zinc-200 bg-white p-4 shadow-sm">
-        <label className="text-sm text-zinc-600">
-          Not detailed in at least
-          <input
-            type="number"
-            min="0"
-            value={minDaysSinceDetail}
-            onChange={(event) => setMinDaysSinceDetail(event.target.value)}
-            className="mx-2 w-20 rounded-md border border-zinc-300 px-2 py-1"
-          />
-          days
-        </label>
-        <label className="flex items-center gap-2 text-sm text-zinc-600">
-          <input
-            type="checkbox"
-            checked={maintenanceOnly}
-            onChange={(event) => setMaintenanceOnly(event.target.checked)}
-          />
-          Enrolled in maintenance program only
-        </label>
-      </div>
-
-      <label className="block text-sm text-zinc-700">
-        Message
-        <textarea
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          rows={4}
-          className="mt-2 w-full rounded-md border border-zinc-300 px-3 py-2"
-          placeholder="Write your custom SMS message..."
-        />
-      </label>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => setConfirmOpen(true)}
-          disabled={sending || selectedIds.length === 0 || !message.trim()}
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm text-white hover:bg-zinc-800 disabled:opacity-50"
-        >
-          Send to selected ({selectedIds.length})
-        </button>
-        <p className="text-sm text-zinc-500">
-          {loading ? "Loading clients..." : `${clients.length} clients shown`}
-        </p>
-      </div>
-
-      {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+      <Card padding="md">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <FormField label="Not detailed in at least (days)">
+            <Input
+              type="number"
+              min="0"
+              value={minDaysSinceDetail}
+              onChange={(event) => setMinDaysSinceDetail(event.target.value)}
+            />
+          </FormField>
+          <label className="flex items-end gap-3 pb-2 text-sm text-muted">
+            <Checkbox
+              checked={maintenanceOnly}
+              onChange={(event) => setMaintenanceOnly(event.target.checked)}
+            />
+            Enrolled in maintenance program only
+          </label>
         </div>
-      ) : null}
+      </Card>
+
+      <Card padding="md">
+        <FormField label="Custom message" hint="This text is sent exactly as written to each selected client.">
+          <Textarea
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            rows={5}
+            placeholder="Write your custom SMS message..."
+          />
+        </FormField>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button
+            onClick={() => setConfirmOpen(true)}
+            disabled={sending || selectedIds.length === 0 || !message.trim()}
+          >
+            Send to selected ({selectedIds.length})
+          </Button>
+          <p className="text-sm text-muted">
+            {loading ? "Loading clients..." : `${clients.length} clients shown`}
+          </p>
+        </div>
+      </Card>
+
+      {error ? <Alert variant="error">{error}</Alert> : null}
 
       {summary ? (
-        <div className="rounded-lg border border-zinc-200 bg-white p-4 text-sm shadow-sm">
-          <p className="font-medium text-zinc-900">Send summary</p>
-          <p className="mt-2 text-zinc-600">
+        <Alert variant="success">
+          <p className="font-medium">Send summary</p>
+          <p className="mt-1">
             Selected: {summary.totalSelected} · Sent: {summary.sentCount} · Failed:{" "}
             {summary.failedCount}
           </p>
           {summary.failed.length > 0 ? (
-            <ul className="mt-3 list-disc pl-5 text-zinc-700">
+            <ul className="mt-3 list-disc space-y-1 pl-5">
               {summary.failed.map((item) => (
                 <li key={item.name}>
                   {item.name}
@@ -184,65 +231,18 @@ export default function BulkSendPage() {
               ))}
             </ul>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white shadow-sm">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-600">
-            <tr>
-              <th className="px-4 py-3 font-medium">
-                <input
-                  type="checkbox"
-                  checked={allVisibleSelected}
-                  onChange={toggleAllVisible}
-                />
-              </th>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Phone</th>
-              <th className="px-4 py-3 font-medium">Last detail</th>
-              <th className="px-4 py-3 font-medium">Days since</th>
-              <th className="px-4 py-3 font-medium">Maintenance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-zinc-500">
-                  Loading...
-                </td>
-              </tr>
-            ) : clients.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-zinc-500">
-                  No clients match these filters.
-                </td>
-              </tr>
-            ) : (
-              clients.map((client) => (
-                <tr key={client.id} className="border-b border-zinc-100">
-                  <td className="px-4 py-3">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(client.id)}
-                      onChange={() => toggleClient(client.id)}
-                    />
-                  </td>
-                  <td className="px-4 py-3">{client.name}</td>
-                  <td className="px-4 py-3">{client.phone || "—"}</td>
-                  <td className="px-4 py-3">{client.lastDetailDate ?? "—"}</td>
-                  <td className="px-4 py-3">
-                    {client.daysSinceDetail ?? "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    {client.enrolledInMaintenance ? "Yes" : "No"}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={columns}
+        rows={clients}
+        rowKey={(client) => client.id}
+        loading={loading}
+        loadingLabel="Loading clients..."
+        emptyTitle="No clients match these filters"
+        emptyDescription="Try lowering the day threshold or turning off maintenance-only filter."
+      />
 
       <ConfirmModal
         open={confirmOpen}

@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase";
+import {
+  DEFAULT_REMINDER_MESSAGE_BODY,
+  REMINDER_MESSAGE_VARIABLES,
+  getDefaultMessageBodyForStep,
+} from "@/lib/reminder-message";
 
 export type ReminderScheduleRow = {
   id: string;
   sequenceNumber: number;
   daysSinceLastDetail: number;
   active: boolean;
+  messageBody: string;
   createdAt: string;
 };
 
@@ -14,6 +20,7 @@ function mapRow(row: {
   sequence_number: number;
   days_since_last_detail: number;
   active: boolean;
+  message_body?: string | null;
   created_at: string;
 }): ReminderScheduleRow {
   return {
@@ -21,6 +28,7 @@ function mapRow(row: {
     sequenceNumber: row.sequence_number,
     daysSinceLastDetail: row.days_since_last_detail,
     active: row.active,
+    messageBody: row.message_body?.trim() || DEFAULT_REMINDER_MESSAGE_BODY,
     createdAt: row.created_at,
   };
 }
@@ -30,7 +38,7 @@ export async function GET() {
     const supabase = getSupabase();
     const { data, error } = await supabase
       .from("reminder_schedule")
-      .select("id, sequence_number, days_since_last_detail, active, created_at")
+      .select("id, sequence_number, days_since_last_detail, active, message_body, created_at")
       .order("sequence_number", { ascending: true });
 
     if (error) {
@@ -39,6 +47,7 @@ export async function GET() {
 
     return NextResponse.json({
       rows: (data ?? []).map(mapRow),
+      variables: REMINDER_MESSAGE_VARIABLES,
     });
   } catch (error) {
     const message =
@@ -71,8 +80,9 @@ export async function POST() {
         sequence_number: nextSequenceNumber,
         days_since_last_detail: defaultDays,
         active: true,
+        message_body: getDefaultMessageBodyForStep(nextSequenceNumber),
       })
-      .select("id, sequence_number, days_since_last_detail, active, created_at")
+      .select("id, sequence_number, days_since_last_detail, active, message_body, created_at")
       .single();
 
     if (error) {
@@ -93,6 +103,7 @@ export async function PATCH(request: Request) {
       id?: string;
       daysSinceLastDetail?: number;
       active?: boolean;
+      messageBody?: string;
     };
 
     if (!body.id) {
@@ -109,9 +120,14 @@ export async function PATCH(request: Request) {
       );
     }
 
+    if (body.messageBody != null && !body.messageBody.trim()) {
+      return NextResponse.json({ error: "Message body cannot be empty" }, { status: 400 });
+    }
+
     const updates: {
       days_since_last_detail?: number;
       active?: boolean;
+      message_body?: string;
     } = {};
 
     if (body.daysSinceLastDetail != null) {
@@ -119,6 +135,9 @@ export async function PATCH(request: Request) {
     }
     if (body.active != null) {
       updates.active = body.active;
+    }
+    if (body.messageBody != null) {
+      updates.message_body = body.messageBody.trim();
     }
 
     if (Object.keys(updates).length === 0) {
@@ -130,7 +149,7 @@ export async function PATCH(request: Request) {
       .from("reminder_schedule")
       .update(updates)
       .eq("id", body.id)
-      .select("id, sequence_number, days_since_last_detail, active, created_at")
+      .select("id, sequence_number, days_since_last_detail, active, message_body, created_at")
       .single();
 
     if (error) {

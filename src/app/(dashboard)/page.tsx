@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { SourceChart } from "@/components/SourceChart";
 import { StatCard } from "@/components/StatCard";
+import { Alert, LoadingState } from "@/components/ui/Alert";
+import { Card } from "@/components/ui/Card";
+import { FormField, Input } from "@/components/ui/FormField";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 type StatsResponse = {
   month: string;
@@ -54,60 +58,54 @@ export default function OverviewPage() {
   }, [month]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-zinc-900">Overview</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            SMS performance and booking source breakdown
-          </p>
-        </div>
-        <label className="text-sm text-zinc-600">
-          Client split month
-          <input
-            type="month"
-            value={month}
-            onChange={(event) => setMonth(event.target.value)}
-            className="ml-2 rounded-md border border-zinc-300 px-2 py-1"
-          />
-        </label>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Overview"
+        description="SMS performance, conversion tracking, and booking source breakdown."
+        action={
+          <FormField label="Client split month" className="min-w-[180px]">
+            <Input
+              type="month"
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+            />
+          </FormField>
+        }
+      />
 
-      {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
+      {error ? <Alert variant="error">{error}</Alert> : null}
 
       {loading || !stats ? (
-        <p className="text-sm text-zinc-500">Loading stats...</p>
+        <Card>
+          <LoadingState label="Loading stats..." />
+        </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="SMS sent (all time)" value={stats.smsSentAllTime} />
             <StatCard label="SMS sent (this month)" value={stats.smsSentThisMonth} />
             <StatCard
-              label="Maintenance reminder conversion"
+              label="Reminder conversion"
               value={`${stats.conversionRate}%`}
               hint={`${stats.convertedCount} of ${stats.reminderSentCount} sent reminders converted`}
             />
             <StatCard
               label="Clients detailed in month"
               value={stats.clientSplit.newClients + stats.clientSplit.returningClients}
-              hint={`${stats.clientSplit.newClients} new / ${stats.clientSplit.returningClients} returning`}
+              hint={`${stats.clientSplit.newClients} new · ${stats.clientSplit.returningClients} returning`}
             />
-          </div>
+          </section>
 
           <SourceChart data={stats.bookingSources} />
 
-          <div className="rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600 shadow-sm">
-            <p className="font-medium text-zinc-800">New vs returning definition</p>
-            <p className="mt-1">
-              For the selected month, a client is counted as <strong>new</strong> if their
-              first ever row in <code>details_completed</code> falls in that month.
-              Otherwise they count as <strong>returning</strong>.
+          <Card padding="md">
+            <h2 className="text-sm font-semibold text-foreground">New vs returning clients</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              For the selected month, a client is counted as <strong className="text-foreground">new</strong> if
+              their first ever row in <code className="rounded bg-muted-bg px-1.5 py-0.5 font-mono text-xs">details_completed</code> falls
+              in that month. Otherwise they count as <strong className="text-foreground">returning</strong>.
             </p>
-          </div>
+          </Card>
         </>
       )}
     </div>

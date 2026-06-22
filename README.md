@@ -8,6 +8,7 @@ Password-protected internal dashboard for SNP Detailing's SMS reminder system. R
 - Overview stats (SMS volume, conversion rate, booking sources, new vs returning clients)
 - SMS log browser with filters and pagination
 - Manual maintenance reminder trigger (eligibility check + real Twilio sends)
+- Reminder schedule settings (days per step + customizable SMS with variables)
 - Bulk manual SMS to selected clients
 
 ## Prerequisites
@@ -55,6 +56,24 @@ npm run dev
 
 4. Open [http://localhost:3000](http://localhost:3000) and sign in with `DASHBOARD_PASSWORD`.
 
+### Reminder schedule settings
+
+Under **Settings → Reminder Schedule**, edit each step's timing and **fully customize the SMS text** using `{variables}`:
+
+| Variable | Replaced with |
+|----------|----------------|
+| `{name}` | Client name |
+| `{first_name}` | First word of name |
+| `{service}` | Last completed service type |
+| `{last_detail_date}` | Last detail date (YYYY-MM-DD) |
+| `{days_since}` | Days since last detail |
+| `{step}` | Schedule step number |
+| `{booking_url}` | Tracked booking link |
+
+Messages are stored in Supabase (`reminder_schedule.message_body`) and used by both the dashboard manual trigger and nightly `send_reminders.js`.
+
+Run `schema_reminder_schedule_message_body.sql` in Supabase once before using message customization.
+
 **Important:** Set `DASHBOARD_PASSWORD` to a long, random value before deploying. Do not use the placeholder from `.env.local.example`.
 
 ## Deploy to Netlify
@@ -89,6 +108,10 @@ The `@netlify/plugin-nextjs` package is listed as a dev dependency and is instal
 - **Conversion rate** on the overview page is `converted / sent` for `sms_log` rows with `trigger_type = maintenance_reminder` and `status = sent`.
 - **New vs returning clients** (month selector on overview): a client is **new** if their earliest `details_completed.completed_at` falls in the selected month; otherwise **returning** among clients with at least one detail in that month.
 - **Booking source chart** counts all rows in `booking_attempts` by `source`.
+
+## UI
+
+The dashboard uses a charcoal-and-gold internal ops theme: warm off-white background (`#f5f4f1`), white elevated cards, charcoal primary actions, and a refined gold accent for highlights and charts. Shared primitives live in `src/components/ui/` (`PageHeader`, `Card`, `Button`, `Badge`, `DataTable`, etc.). To swap brand colors later, edit the CSS variables in `src/app/globals.css` (`--brand`, `--accent`).
 
 ## Scripts
 
