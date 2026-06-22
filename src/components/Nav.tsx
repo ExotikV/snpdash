@@ -8,6 +8,7 @@ const links = [
   { href: "/sms-log", label: "SMS Log" },
   { href: "/manual-trigger", label: "Manual Trigger" },
   { href: "/bulk-send", label: "Bulk Send" },
+  { href: "/settings/reminder-schedule", label: "Settings" },
 ];
 
 export function Nav() {
@@ -29,7 +30,10 @@ export function Nav() {
         </div>
         <nav className="flex flex-wrap items-center gap-2">
           {links.map((link) => {
-            const active = pathname === link.href;
+            const active =
+              link.href === "/"
+                ? pathname === "/"
+                : pathname === link.href || pathname.startsWith(`${link.href}/`);
             return (
               <Link
                 key={link.href}
